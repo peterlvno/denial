@@ -56,6 +56,12 @@ pub(super) fn uses_fused_compute(plan: &FrostPlan) -> bool {
     if FORCE_GRAPHICS_FALLBACK.with(std::cell::Cell::get) {
         return false;
     }
+    // Drivers whose shared-memory compute output is wrong (Turnip on Adreno
+    // 730 tiles the frost into 16-texel blocks) can opt out of the fused path.
+    static FUSED_DISABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if *FUSED_DISABLED.get_or_init(|| std::env::var_os("STAGECRAFT_NO_FUSED_FROST").is_some()) {
+        return false;
+    }
     needs_blur(plan) && plan.radius[0] <= 8.0 && plan.radius[1] <= 8.0
 }
 
