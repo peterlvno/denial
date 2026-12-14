@@ -62,7 +62,17 @@ impl WaylandFrontend {
         }
     }
 
-    fn window_pid(&self, window: &Window) -> Option<i32> {
+    /// Whether the process `pid` has a managed window other than `except`,
+    /// minimized ones included.
+    pub(super) fn process_has_other_windows(&self, pid: i32, except: u64) -> bool {
+        self.surfaces_by_id
+            .keys()
+            .filter(|id| **id != except)
+            .filter_map(|id| self.window_for_id(*id))
+            .any(|window| self.window_pid(&window) == Some(pid))
+    }
+
+    pub(super) fn window_pid(&self, window: &Window) -> Option<i32> {
         #[cfg(feature = "xwayland")]
         if let Some(surface) = window.x11_surface() {
             return i32::try_from(surface.pid()?).ok();

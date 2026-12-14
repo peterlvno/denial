@@ -698,7 +698,15 @@ fn apply_client_window_command(
 ) {
     match command {
         WindowCommand::Close { .. } => {
+            let pid = super::quit_on_close::enabled()
+                .then(|| state.frontend().window_pid(window))
+                .flatten();
             close_window(window);
+            if let Some(pid) = pid
+                && !state.frontend().process_has_other_windows(pid, window_id)
+            {
+                super::quit_on_close::quit_later(pid);
+            }
         }
         WindowCommand::Focus { .. } => {
             activate_window(state, window, SERIAL_COUNTER.next_serial());
