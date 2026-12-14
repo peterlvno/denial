@@ -952,10 +952,7 @@ fn application_command(
         )
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        // Do not place applications in the compositor's signal group. The
-        // login-session owner remains responsible for terminating them.
-        .process_group(0);
+        .stderr(Stdio::null());
     for variable in APPLICATION_ENVIRONMENT_REMOVALS {
         command.env_remove(variable);
     }
@@ -990,6 +987,17 @@ fn application_command(
     // and returns before exec on every error.
     unsafe {
         command.pre_exec(|| {
+            // Do not place applications in the compositor's signal group or
+            // its session. A new session also drops the controlling terminal
+            // that deniald inherits when started from a VT: in the session's
+            // background process group, an app whose helper runs an
+            // interactive shell (Claude Desktop resolves its environment with
+            // `bash -l -i`) would otherwise be stopped by SIGTTOU/SIGTTIN.
+            // setsid() also makes the child its own process-group leader, so
+            // terminate_application_group still addresses only this app.
+            if libc::setsid() == -1 {
+                return Err(io::Error::last_os_error());
+            }
             let mut signals = MaybeUninit::<libc::sigset_t>::uninit();
             if libc::sigemptyset(signals.as_mut_ptr()) != 0 {
                 return Err(io::Error::last_os_error());
