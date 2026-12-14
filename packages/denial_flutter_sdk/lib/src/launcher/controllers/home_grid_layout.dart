@@ -87,11 +87,14 @@ class HomeGridLayout {
 
   // Catalog ------------------------------------------------------------------
 
+  /// [offHome] holds grid ids of apps removed from home: they are not
+  /// placed unless the saved layout still has them.
   static List<HomeGridItem?> initialSlotsForApps(
     List<DesktopApp> apps,
     Iterable<LocalFlutterApplication> localApps,
-    List<HomeLayoutSlot?>? savedLayout,
-  ) {
+    List<HomeLayoutSlot?>? savedLayout, {
+    Set<String> offHome = const {},
+  }) {
     final appsById = _appItemsById(apps, localApps);
     final clock = HomeGridItem.clock();
     final used = <String>{};
@@ -135,7 +138,7 @@ class HomeGridLayout {
       slots = placeItemInFirstFreeSlot(slots, clock);
     }
     for (final item in appsById.values) {
-      if (used.contains(item.id)) {
+      if (used.contains(item.id) || offHome.contains(item.id)) {
         continue;
       }
       slots = placeItemAfter(slots, savedLayout?.length ?? 0, item);
@@ -146,8 +149,9 @@ class HomeGridLayout {
   static List<HomeGridItem?> refreshSlotsForApps(
     List<HomeGridItem?> currentSlots,
     List<DesktopApp> apps,
-    Iterable<LocalFlutterApplication> localApps,
-  ) {
+    Iterable<LocalFlutterApplication> localApps, {
+    Set<String> offHome = const {},
+  }) {
     final appsById = _appItemsById(apps, localApps);
     final placedIds = <String>{};
     var next = <HomeGridItem?>[];
@@ -184,13 +188,52 @@ class HomeGridLayout {
     }
 
     for (final item in appsById.values) {
-      if (placedIds.contains(item.id)) {
+      if (placedIds.contains(item.id) || offHome.contains(item.id)) {
         continue;
       }
       next = placeItemAfter(next, currentSlots.length, item);
       placedIds.add(item.id);
     }
     return next;
+  }
+
+  /// The installed apps in [offHome], for the drawer.
+  static List<HomeGridItem> offHomeApps(
+    List<DesktopApp> apps,
+    Iterable<LocalFlutterApplication> localApps,
+    Set<String> offHome,
+  ) {
+    if (offHome.isEmpty) return const [];
+    return [
+      for (final item in _appItemsById(apps, localApps).values)
+        if (offHome.contains(item.id)) item,
+    ];
+  }
+
+  /// [slots] without the app [appId], anchored at [index] or held in the
+  /// folder there. A folder left with one app becomes that app; null when
+  /// the app is not there.
+  static List<HomeGridItem?>? removeApp(
+    List<HomeGridItem?> slots,
+    int index,
+    String appId,
+  ) {
+    if (index < 0 || index >= slots.length) return null;
+    final item = slots[index];
+    if (item == null) return null;
+    final next = [...slots];
+    if (item.isApp && item.id == appId) {
+      next[index] = null;
+      return next;
+    }
+    if (item.isFolder && item.folderApps.any((app) => app.id == appId)) {
+      next[index] = _folderOrSingleApp(item.id, item.folderName ?? '', [
+        for (final app in item.folderApps)
+          if (app.id != appId) app,
+      ]);
+      return next;
+    }
+    return null;
   }
 
   static Map<String, HomeGridItem> _appItemsById(

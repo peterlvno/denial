@@ -5256,6 +5256,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeEditorDone => '完成';
 
   @override
+  String get homeRemoveFromHome => '从主屏幕移除';
+
+  @override
   String get homeDrawerSemantics => '所有应用';
 
   @override

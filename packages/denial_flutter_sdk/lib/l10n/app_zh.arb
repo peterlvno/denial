@@ -1653,6 +1653,7 @@
   "homeEditorSharedRow": "固定底栏",
   "homeEditorSharedRowDetail": "切换页面时底栏保持不变",
   "homeEditorDone": "完成",
+  "homeRemoveFromHome": "从主屏幕移除",
   "homeDrawerSemantics": "所有应用",
   "powerActionRestartDenial": "重启 Denial",
   "powerActionRestartDenialDescription": "重新启动 Denial；打开的应用会关闭",

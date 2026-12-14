@@ -204,6 +204,67 @@ void main() {
     });
   });
 
+  group('off home', () {
+    test('apps off home are not placed, on load or on refresh', () {
+      final apps = [_app('a'), _app('b'), _app('c')];
+      final loaded = HomeGridLayout.initialSlotsForApps(
+        apps,
+        const [],
+        const [HomeLayoutSlot(id: 'app:a')],
+        offHome: const {'app:b'},
+      );
+      expect(_ids(loaded), ['app:a', 'app:c']);
+      final refreshed = HomeGridLayout.refreshSlotsForApps(
+        loaded,
+        [...apps, _app('d')],
+        const [],
+        offHome: const {'app:b'},
+      );
+      expect(_ids(refreshed), ['app:a', 'app:c', 'app:d']);
+      expect(
+        HomeGridLayout.offHomeApps(apps, const [], const {
+          'app:b',
+          'app:uninstalled',
+        }).map((item) => item.id),
+        ['app:b'],
+      );
+    });
+
+    test('removing an app frees its cell, or leaves its folder', () {
+      final folder = HomeGridItem.folder(
+        id: 'folder:x',
+        name: 'Tools',
+        apps: [_item('a'), _item('b')],
+      );
+      final slots = [_item('c'), folder];
+      expect(_ids(HomeGridLayout.removeApp(slots, 0, 'app:c')!), [
+        null,
+        'folder:x',
+      ]);
+      // A folder left with one app becomes that app.
+      expect(_ids(HomeGridLayout.removeApp(slots, 1, 'app:a')!), [
+        'app:c',
+        'app:b',
+      ]);
+      expect(HomeGridLayout.removeApp(slots, 0, 'app:a'), isNull);
+    });
+
+    test('the off-home list is saved', () async {
+      final home = await Directory.systemTemp.createTemp('home-layout');
+      addTearDown(() => home.delete(recursive: true));
+      final repository = HomeLayoutRepository(
+        paths: RuntimePaths(environment: {'HOME': home.path}),
+      );
+      await repository.saveLayouts(
+        const HomeSavedLayouts(offHome: {'app:b', 'app:a'}),
+      );
+      expect((await repository.readSavedLayouts()).offHome, {
+        'app:a',
+        'app:b',
+      });
+    });
+  });
+
   group('orientations', () {
     test('a reflow keeps the order and fits every item in its page', () {
       HomeGridLayout.columns = 6;

@@ -13,7 +13,7 @@ import '../home_grid_geometry.dart';
 import 'home_app_tile.dart';
 import 'home_tiles.dart';
 
-/// Every app on home, folders opened, by name, in a full-screen glass sheet
+/// Every app on home, folders opened, and every app taken off home, by name, in a full-screen glass sheet
 /// that rises from the bottom as [openness] goes from 0 to 1. Pulled down
 /// from the top of its list, it follows the finger up and down until the
 /// finger lifts, and [onDrag] and [onDragEnd] report it.
@@ -22,18 +22,25 @@ class HomeAppDrawer extends StatefulWidget {
     super.key,
     required this.openness,
     required this.slots,
+    this.offHome = const [],
     required this.columns,
     required this.onLaunch,
+    this.onAddToHome,
     required this.onDrag,
     required this.onDragEnd,
   });
 
   final Animation<double> openness;
   final List<HomeGridItem?> slots;
+
+  /// Apps taken off home: a long press puts one back with [onAddToHome].
+  final List<HomeGridItem> offHome;
   final int columns;
 
   /// Opens an app from its icon, in global coordinates.
   final void Function(HomeGridItem app, Rect iconRect) onLaunch;
+
+  final ValueChanged<HomeGridItem>? onAddToHome;
 
   /// Downward travel, in logical pixels.
   final ValueChanged<double> onDrag;
@@ -62,6 +69,7 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
   late final _physics = _SheetPullPhysics(pulling: () => _pulling);
 
   List<HomeGridItem?>? _sortedSlots;
+  List<HomeGridItem>? _sortedOffHome;
   Locale? _sortedLocale;
   List<HomeGridItem> _sortedApps = const [];
 
@@ -98,13 +106,19 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
 
   List<HomeGridItem> _appsFor(BuildContext context) {
     final locale = Localizations.maybeLocaleOf(context);
-    if (identical(_sortedSlots, widget.slots) && _sortedLocale == locale) {
+    if (identical(_sortedSlots, widget.slots) &&
+        identical(_sortedOffHome, widget.offHome) &&
+        _sortedLocale == locale) {
       return _sortedApps;
     }
     _sortedSlots = widget.slots;
+    _sortedOffHome = widget.offHome;
     _sortedLocale = locale;
     final names = {
-      for (final app in HomeGridLayout.appsIn(widget.slots))
+      for (final app in [
+        ...HomeGridLayout.appsIn(widget.slots),
+        ...widget.offHome,
+      ])
         app: HomeAppTile.nameOf(context, app).toLowerCase(),
     };
     _sortedApps = names.keys.toList()
@@ -155,6 +169,8 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
     final padding = MediaQuery.viewPaddingOf(context);
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final apps = _appsFor(context);
+    final offHomeIds = {for (final app in widget.offHome) app.id};
+    final onAddToHome = widget.onAddToHome;
     return LayoutBuilder(
       builder: (context, constraints) {
         final height = constraints.maxHeight;
@@ -224,6 +240,11 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
                                     key: ValueKey(apps[index].id),
                                     app: apps[index],
                                     onLaunch: widget.onLaunch,
+                                    onHold:
+                                        onAddToHome != null &&
+                                            offHomeIds.contains(apps[index].id)
+                                        ? () => onAddToHome(apps[index])
+                                        : null,
                                   ),
                                   childCount: apps.length,
                                   addRepaintBoundaries: false,
@@ -275,15 +296,24 @@ class _SheetPullPhysics extends ClampingScrollPhysics {
 }
 
 class _DrawerTile extends StatelessWidget {
-  const _DrawerTile({super.key, required this.app, required this.onLaunch});
+  const _DrawerTile({
+    super.key,
+    required this.app,
+    required this.onLaunch,
+    this.onHold,
+  });
 
   final HomeGridItem app;
   final void Function(HomeGridItem app, Rect iconRect) onLaunch;
+
+  /// A long press: set for apps off home, which it puts back.
+  final VoidCallback? onHold;
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
+      onLongPress: onHold,
       onTap: () {
         final box = context.findRenderObject();
         if (box is! RenderBox || !box.hasSize) return;

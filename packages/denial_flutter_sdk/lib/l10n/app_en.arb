@@ -7140,6 +7140,8 @@
   "@homeEditorSharedRowDetail": {"description": "Home page editor: what the fixed bottom row switch does."},
   "homeEditorDone": "Done",
   "@homeEditorDone": {"description": "Home page editor: button that closes the editor."},
+  "homeRemoveFromHome": "Remove from home",
+  "@homeRemoveFromHome": {"description": "Home: target at the top of the screen; an app icon dropped on it leaves home and stays in the app drawer."},
   "homeDrawerSemantics": "All apps",
   "@homeDrawerSemantics": {"description": "Accessibility label of the full-screen app drawer."},
   "powerActionRestartDenial": "Restart Denial",

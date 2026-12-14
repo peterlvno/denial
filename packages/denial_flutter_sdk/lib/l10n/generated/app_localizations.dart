@@ -9856,6 +9856,12 @@ abstract class AppLocalizations {
   /// **'Done'**
   String get homeEditorDone;
 
+  /// Home: target at the top of the screen; an app icon dropped on it leaves home and stays in the app drawer.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from home'**
+  String get homeRemoveFromHome;
+
   /// Accessibility label of the full-screen app drawer.
   ///
   /// In en, this message translates to:

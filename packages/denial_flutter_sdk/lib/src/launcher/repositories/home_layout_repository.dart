@@ -11,6 +11,7 @@ class HomeSavedLayouts {
     this.pages = const {},
     this.drawer = false,
     this.sharedBottomRow = false,
+    this.offHome = const {},
   });
 
   final Map<HomeOrientation, List<HomeLayoutSlot?>> layouts;
@@ -25,6 +26,10 @@ class HomeSavedLayouts {
   /// The bottom row of the first page shows on every page; the other pages
   /// leave their bottom row free.
   final bool sharedBottomRow;
+
+  /// Grid ids of apps the user removed from home. They stay in the app
+  /// drawer, and a refresh does not put them back.
+  final Set<String> offHome;
 
   /// A layout not yet shown in any orientation, as in files from before
   /// orientations: it belongs to whichever orientation home shows first.
@@ -68,6 +73,10 @@ class HomeLayoutRepository {
         },
         drawer: decoded['drawer'] == true,
         sharedBottomRow: decoded['sharedBottomRow'] == true,
+        offHome: {
+          if (decoded['offHome'] case final List ids)
+            ...ids.whereType<String>().where((id) => id.isNotEmpty),
+        },
       );
     } on Object {
       return const HomeSavedLayouts();
@@ -91,6 +100,7 @@ class HomeLayoutRepository {
           },
         'drawer': saved.drawer,
         'sharedBottomRow': saved.sharedBottomRow,
+        if (saved.offHome.isNotEmpty) 'offHome': saved.offHome.toList()..sort(),
       });
       await file.writeAsString('$payload\n', flush: true);
     } on Object {

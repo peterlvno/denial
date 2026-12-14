@@ -5520,6 +5520,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeEditorDone => 'Done';
 
   @override
+  String get homeRemoveFromHome => 'Remove from home';
+
+  @override
   String get homeDrawerSemantics => 'All apps';
 
   @override

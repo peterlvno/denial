@@ -29,6 +29,7 @@ import 'widgets/home_drag_layer.dart';
 import 'widgets/home_folder_panel.dart';
 import 'widgets/home_grid_page.dart';
 import 'widgets/home_page_editor.dart';
+import 'widgets/home_remove_target.dart';
 import 'widgets/home_resize_frame.dart';
 
 /// The mobile home screen: paged apps, folders and widgets over the
@@ -178,6 +179,17 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
   @override
   HomeGridGeometry? get geometry => _geometry;
 
+  final _removeTargetKey = GlobalKey();
+
+  @override
+  Rect? get removeTarget {
+    if (!(grid?.drawer ?? false)) return null;
+    final box = _boxOf(_removeTargetKey);
+    if (box == null) return null;
+    // A finger near it counts: the dragged icon covers it.
+    return (box.localToGlobal(Offset.zero) & box.size).inflate(24);
+  }
+
   RenderBox? _boxOf(GlobalKey key) {
     final box = key.currentContext?.findRenderObject();
     return box is RenderBox && box.hasSize ? box : null;
@@ -262,6 +274,19 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
   void _launchFromDrawer(HomeGridItem app, Rect iconRect) {
     launch(app, iconRect);
     _drawer.value = 0;
+  }
+
+  /// Puts an app taken off home back on the shown page (or the next free
+  /// cell after it) and closes the drawer to show it there.
+  void _addToHome(HomeGridItem app) {
+    final grid = this.grid;
+    final geometry = _geometry;
+    if (grid == null || geometry == null) return;
+    gridController.addToHome(
+      app.id,
+      startIndex: grid.page * geometry.pageSize,
+    );
+    _animateDrawer(0);
   }
 
   @override
@@ -681,6 +706,9 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
               ),
             ),
             const Positioned.fill(child: HomeFolderPanel()),
+            Positioned.fill(
+              child: HomeRemoveTarget(targetKey: _removeTargetKey),
+            ),
             const Positioned.fill(child: HomeDragLayer()),
           ],
         ),
@@ -699,6 +727,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
           pages: value.asData?.value.pages ?? 0,
           shared: value.asData?.value.sharedBottomRow ?? false,
           drawer: value.asData?.value.drawer ?? false,
+          offHome: value.asData?.value.offHome ?? const <HomeGridItem>[],
         ),
       ),
     );
@@ -752,8 +781,10 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
                   HomeAppDrawer(
                     openness: _drawer,
                     slots: contents.slots!,
+                    offHome: contents.offHome,
                     columns: _geometry!.columns,
                     onLaunch: _launchFromDrawer,
+                    onAddToHome: _addToHome,
                     onDrag: _moveDrawer,
                     onDragEnd: _settleDrawer,
                   ),
