@@ -41,6 +41,7 @@ class DesktopApplicationLauncher extends ConsumerStatefulWidget {
 class _DesktopApplicationLauncherHostState
     extends ConsumerState<DesktopApplicationLauncher> {
   List<HomeGridItem?>? _slots;
+  List<HomeGridItem>? _offHome;
   LocalFlutterApplicationRegistry? _registry;
   Locale? _locale;
   List<LauncherApplication> _applications = const [];
@@ -50,20 +51,25 @@ class _DesktopApplicationLauncherHostState
   void _updateCatalog(
     BuildContext context,
     List<HomeGridItem?>? slots,
+    List<HomeGridItem>? offHome,
     LocalFlutterApplicationRegistry registry,
   ) {
     final locale = Localizations.localeOf(context);
     if (identical(_slots, slots) &&
+        identical(_offHome, offHome) &&
         identical(_registry, registry) &&
         _locale == locale) {
       return;
     }
     _slots = slots;
+    _offHome = offHome;
     _registry = registry;
     _locale = locale;
-    final desktopApps = HomeGridLayout.appsIn(slots ?? const <HomeGridItem?>[])
-        .map((item) => item.app)
-        .whereType<DesktopApp>();
+    // Apps removed from home are still installed: the desktop launcher lists them too.
+    final desktopApps = [
+      ...HomeGridLayout.appsIn(slots ?? const <HomeGridItem?>[]),
+      ...?offHome,
+    ].map((item) => item.app).whereType<DesktopApp>();
     _desktopApps = {
       for (final app in desktopApps) desktopApplicationRecentId(app.id): app,
     };
@@ -173,11 +179,16 @@ class _DesktopApplicationLauncherHostState
     }
     final plugin = ref.watch(desktopLauncherProvider);
     if (plugin == null) return const SizedBox.shrink();
+    final (slots, offHome) = ref.watch(
+      homeGridControllerProvider.select((state) {
+        final home = state.asData?.value;
+        return (home?.slots, home?.offHome);
+      }),
+    );
     _updateCatalog(
       context,
-      ref.watch(
-        homeGridControllerProvider.select((state) => state.asData?.value.slots),
-      ),
+      slots,
+      offHome,
       ref.watch(localFlutterApplicationRegistryProvider),
     );
     return plugin.build(
