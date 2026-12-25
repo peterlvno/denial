@@ -17,6 +17,9 @@ enum HomeDropKind {
 
   /// To a position in the open folder.
   folder,
+
+  /// Off home, onto [HomeGridHost.removeTarget]; the index is unused.
+  remove,
 }
 
 typedef HomeDropTarget = ({HomeDropKind kind, int index});
@@ -322,6 +325,19 @@ class HomeDragController {
     final geometry = _host.geometry;
     if (current == null || grid == null || geometry == null) return;
 
+    if (current.item.isApp &&
+        !current.inFolder &&
+        !current.offHome &&
+        (_host.removeTarget?.contains(pointer.value) ?? false)) {
+      _mergeTimer?.cancel();
+      _mergeTimer = null;
+      _mergeCandidate = null;
+      _previewTimer?.cancel();
+      _previewTimer = null;
+      _setTarget((kind: HomeDropKind.remove, index: -1));
+      return;
+    }
+
     final folder = _host.folders;
     if (current.inFolder && folder.open.value != null) {
       final layout = folder.layout;
@@ -526,6 +542,10 @@ class HomeDragController {
     final pageSize = geometry.pageSize;
 
     switch (target) {
+      case (kind: HomeDropKind.remove, index: _):
+        controller.removeFromHome(appId);
+        // It fades where it was dropped.
+        return null;
       case (kind: HomeDropKind.folder, :final index):
         controller.reorderFolder(drag.source, appId, index);
         final layout = _host.folders.layout;

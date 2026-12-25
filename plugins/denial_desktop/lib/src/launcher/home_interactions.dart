@@ -92,6 +92,10 @@ abstract interface class HomeGridHost {
   /// Moves to the next page in [direction], when there is one.
   void turnPage(int direction);
 
+  /// Where an app dropped leaves home, in global coordinates; null when
+  /// apps cannot leave home (no app drawer to keep them).
+  Rect? get removeTarget;
+
   /// The name a new folder of [apps] starts with.
   String folderNameFor(List<HomeGridItem> apps);
 

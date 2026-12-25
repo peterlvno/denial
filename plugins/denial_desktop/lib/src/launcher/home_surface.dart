@@ -34,6 +34,7 @@ import 'widgets/home_drag_layer.dart';
 import 'widgets/home_folder_panel.dart';
 import 'widgets/home_grid_page.dart';
 import 'widgets/home_page_editor.dart';
+import 'widgets/home_remove_target.dart';
 import 'widgets/home_resize_frame.dart';
 import 'widgets/home_widget_picker.dart';
 
@@ -228,6 +229,17 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
 
   @override
   HomeGridGeometry? get geometry => _geometry;
+
+  final _removeTargetKey = GlobalKey();
+
+  @override
+  Rect? get removeTarget {
+    if (!(grid?.drawer ?? false)) return null;
+    final box = _boxOf(_removeTargetKey);
+    if (box == null) return null;
+    // A finger near it counts: the dragged icon covers it.
+    return (box.localToGlobal(Offset.zero) & box.size).inflate(24);
+  }
 
   RenderBox? _boxOf(GlobalKey key) {
     final box = key.currentContext?.findRenderObject();
@@ -1260,6 +1272,9 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
             ),
             const Positioned.fill(child: HomeFolderPanel()),
             const Positioned.fill(child: HomeAppMenuLayer()),
+            Positioned.fill(
+              child: HomeRemoveTarget(targetKey: _removeTargetKey),
+            ),
             const Positioned.fill(child: HomeDragLayer()),
           ],
         ),
