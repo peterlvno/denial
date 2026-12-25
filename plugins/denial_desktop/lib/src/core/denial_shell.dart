@@ -400,7 +400,9 @@ class _ProfileScene extends StatelessWidget {
               ),
               if (!besidePhone) const FirstUserSetupLayer(),
               if (!besidePhone) const UserVerificationSheet(),
-              if (!besidePhone) const SystemKeyboardLayer(),
+              // The keyboard's pill marks where its swipe starts, as on the
+              // phone.
+              if (!besidePhone) const SystemKeyboardLayer(pill: true),
             ],
           ),
         ),

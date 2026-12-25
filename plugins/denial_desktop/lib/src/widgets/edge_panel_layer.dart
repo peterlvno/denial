@@ -24,11 +24,15 @@ import 'package:denial_flutter_sdk/effects.dart';
 /// Keeps the software keyboard above applications and shell surfaces,
 /// including the compositor-owned lock screen.
 class SystemKeyboardLayer extends ConsumerWidget {
-  const SystemKeyboardLayer({this.hints = false, super.key});
+  const SystemKeyboardLayer({this.hints = false, this.pill = false, super.key});
 
   /// Shows where the opening swipe starts, and the scroll strip's thumb
   /// while the keyboard is open: the phone's, beside its home pill.
   final bool hints;
+
+  /// Shows only the pill where the opening swipe starts: the desktop's,
+  /// which has no home pill or scroll strip.
+  final bool pill;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -48,7 +52,7 @@ class SystemKeyboardLayer extends ConsumerWidget {
         enabled: showKeyboard,
         child: IgnorePointer(
           ignoring: !showKeyboard,
-          child: EdgePanelLayer(hints: hints),
+          child: EdgePanelLayer(hints: hints, pill: hints || pill),
         ),
       ),
     );
@@ -200,9 +204,10 @@ class _KeyboardRideState extends ConsumerState<KeyboardRide> {
 }
 
 class EdgePanelLayer extends ConsumerStatefulWidget {
-  const EdgePanelLayer({this.hints = false, super.key});
+  const EdgePanelLayer({this.hints = false, this.pill = false, super.key});
 
   final bool hints;
+  final bool pill;
 
   @override
   ConsumerState<EdgePanelLayer> createState() => _EdgePanelLayerState();
@@ -370,7 +375,7 @@ class _EdgePanelLayerState extends ConsumerState<EdgePanelLayer>
               ),
             ),
           ),
-          _EdgePanelGestureTarget(pill: widget.hints),
+          _EdgePanelGestureTarget(pill: widget.pill),
         ],
       ),
     );
