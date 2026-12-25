@@ -27,11 +27,17 @@ class WifiDetailSurface extends ConsumerStatefulWidget {
   const WifiDetailSurface({
     required this.onClose,
     this.quickSettings = false,
+    this.dashboard = false,
     super.key,
   });
 
   final VoidCallback onClose;
   final bool quickSettings;
+
+  /// A card in the desktop dashboard, laid out like its Bluetooth card: a
+  /// header with the radio and refresh buttons, whose tap shows or hides the
+  /// networks.
+  final bool dashboard;
 
   @override
   ConsumerState<WifiDetailSurface> createState() => _WifiDetailSurfaceState();
@@ -42,6 +48,7 @@ class _WifiDetailSurfaceState extends ConsumerState<WifiDetailSurface> {
   final FocusNode _passwordFocus = FocusNode(debugLabel: 'wifi-password');
   WifiNetwork? _credentialNetwork;
   String? _credentialError;
+  bool _expanded = false;
 
   @override
   void initState() {
@@ -187,7 +194,8 @@ class _WifiDetailSurfaceState extends ConsumerState<WifiDetailSurface> {
       ),
     };
     final results = _WifiNetworkList(
-      scan: scanEnabled || state.scanning
+      // The dashboard card's header has the refresh button.
+      scan: !widget.dashboard && (scanEnabled || state.scanning)
           ? ConnectionScan(
               label: state.scanning
                   ? l10n.wifiScanningNetworks
@@ -200,6 +208,118 @@ class _WifiDetailSurfaceState extends ConsumerState<WifiDetailSurface> {
       onActivate: _activate,
       onForget: (network) => unawaited(controller.forget(network)),
     );
+    if (widget.dashboard) {
+      final secondary = ShellText.base.copyWith(
+        color: context.shellColors.textTertiary,
+        fontSize: 11.5,
+        fontWeight: FontWeight.w600,
+      );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  expanded: _expanded,
+                  label: l10n.commonWifi,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      setState(() => _expanded = !_expanded);
+                      if (_expanded && scanEnabled) {
+                        unawaited(controller.scan());
+                      }
+                    },
+                    child: Row(
+                      children: [
+                        Icon(
+                          snapshot.wirelessEnabled
+                              ? Icons.wifi_rounded
+                              : Icons.wifi_off_rounded,
+                          size: 21,
+                          color: theme.accent,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                l10n.commonWifi,
+                                style: context.shellTheme.text.cardTitle,
+                              ),
+                              Text(
+                                wifiStatusLabel(state, l10n),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: secondary,
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          _expanded
+                              ? Icons.expand_less_rounded
+                              : Icons.expand_more_rounded,
+                          size: 20,
+                          color: context.shellColors.textSecondary,
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              _WifiIconButton(
+                label: snapshot.wirelessEnabled
+                    ? l10n.wifiTurnOff
+                    : l10n.wifiTurnOn,
+                icon: Icons.power_settings_new_rounded,
+                active: snapshot.wirelessEnabled,
+                busy: state.radioChanging,
+                enabled: radioEnabled && !state.radioChanging,
+                onPressed: controller.toggleWireless,
+              ),
+              const SizedBox(width: 7),
+              _WifiIconButton(
+                label: state.scanning
+                    ? l10n.wifiScanningNetworks
+                    : l10n.wifiScanNetworks,
+                icon: Icons.refresh_rounded,
+                active: state.scanning,
+                busy: state.scanning,
+                enabled: scanEnabled,
+                onPressed: controller.scan,
+              ),
+            ],
+          ),
+          for (final notice in notices) ...[const SizedBox(height: 10), notice],
+          AnimatedSize(
+            duration: Motion.scaled(const Duration(milliseconds: 200)),
+            curve: Motion.standard,
+            alignment: Alignment.topCenter,
+            child: !_expanded
+                ? const SizedBox(width: double.infinity)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (prompt != null) ...[
+                        const SizedBox(height: 12),
+                        prompt,
+                      ],
+                      const SizedBox(height: 12),
+                      SizedBox(height: 200, child: results),
+                    ],
+                  ),
+          ),
+        ],
+      );
+    }
     if (widget.quickSettings) {
       return MobileConnectionDialog(
         title: l10n.commonWifi,

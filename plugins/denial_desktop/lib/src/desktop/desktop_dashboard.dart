@@ -18,6 +18,11 @@ import '../widgets/notification_center.dart';
 import '../widgets/session/power_session_surface.dart';
 
 import 'package:denial_flutter_sdk/controls.dart';
+import 'package:denial_flutter_sdk/settings.dart';
+import 'package:denial_flutter_sdk/tokens.dart';
+
+import '../widgets/connectivity/wifi_detail_surface.dart'
+    show WifiDetailSurface;
 
 import 'desktop_app_volume_manager.dart';
 import 'desktop_audio_device_dropdown.dart';
@@ -368,11 +373,19 @@ class DesktopDashboardCardLayout extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Night light and the plugins' quick tiles (stay awake, cast).
+          const _DashboardToggles(),
+          const SizedBox(height: 12),
           volume,
           const SizedBox(height: 12),
           powerModes,
-          if (bluetoothShown)
+          DashboardCard(
+            child: WifiDetailSurface(onClose: () {}, dashboard: true),
+          ),
+          if (bluetoothShown) ...[
+            const SizedBox(height: 12),
             SizedBox(height: _dashboardBluetoothMaxHeight, child: bluetooth),
+          ],
           for (final card in ref.watch(dashboardCardsProvider)) ...[
             const SizedBox(height: 12),
             DashboardCard(
@@ -578,6 +591,142 @@ class _DashboardVolumeCard extends ConsumerWidget {
           const SizedBox(height: 10),
           const DashboardMixer(),
         ],
+      ),
+    );
+  }
+}
+
+/// The phone's quick toggles, as small as the dashboard's other buttons:
+/// Night light, then each plugin's quick tile, three to a row.
+class _DashboardToggles extends ConsumerWidget {
+  const _DashboardToggles();
+
+  static const double _gap = 8;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final nightLight = ref.watch(
+      shellSettingsProvider.select((settings) => settings.display.nightLight),
+    );
+    final loaded = ref.watch(
+      shellSettingsSyncStatusProvider.select(
+        (status) => status.phase == ShellSettingsSyncPhase.ready,
+      ),
+    );
+    final chips = <Widget>[
+      _DashboardToggleChip(
+        icon: nightLight.enabled
+            ? Icons.nightlight_rounded
+            : Icons.nightlight_outlined,
+        label: context.l10n.quickSettingsNightLight,
+        active: nightLight.enabled,
+        enabled: loaded,
+        onTap: () => ref
+            .read(shellSettingsProvider.notifier)
+            .setNightLight(!nightLight.enabled),
+      ),
+      for (final tile in ref.watch(quickTilesProvider))
+        if (tile.watch(context, ref) case final state?)
+          _DashboardToggleChip(
+            key: ValueKey(tile.id),
+            icon: state.icon,
+            label: state.title,
+            active: state.active,
+            enabled: state.enabled,
+            busy: state.busy,
+            onTap: () => tile.activate(ref),
+          ),
+    ];
+    return DashboardCard(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = (constraints.maxWidth - _gap * 2) / 3;
+          return Wrap(
+            spacing: _gap,
+            runSpacing: _gap,
+            children: [
+              for (final chip in chips) SizedBox(width: width, child: chip),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _DashboardToggleChip extends StatelessWidget {
+  const _DashboardToggleChip({
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.onTap,
+    this.enabled = true,
+    this.busy = false,
+    super.key,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool active;
+  final bool enabled;
+  final bool busy;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = ShellTheme.of(context).accentPalette;
+    final color = !enabled
+        ? context.shellColors.glyphInactive
+        : active
+        ? accent.onContainer
+        : context.shellColors.textPrimary;
+    return Semantics(
+      button: true,
+      toggled: active,
+      enabled: enabled,
+      label: label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: enabled && !busy ? onTap : null,
+        child: AnimatedContainer(
+          duration: Motion.pill,
+          curve: Motion.standard,
+          height: 34,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: active
+                ? accent.container
+                : context.shellColors.surfaceContainerHigh,
+            borderRadius: context.shellTheme.borderRadius(12),
+          ),
+          child: Row(
+            children: [
+              if (busy)
+                SizedBox.square(
+                  dimension: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: accent.primary,
+                  ),
+                )
+              else
+                Icon(icon, size: 18, color: color),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ShellText.base.copyWith(
+                    color: color,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
