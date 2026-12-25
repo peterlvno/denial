@@ -1173,6 +1173,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get oskSpace => 'Space';
 
   @override
+  String get oskSplitKeyboard => 'Split keyboard';
+
+  @override
+  String get oskSplitTouchpad => 'Touchpad between the halves';
+
+  @override
   String get oskTab => 'Tab';
 
   @override

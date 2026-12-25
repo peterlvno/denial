@@ -766,6 +766,10 @@ class ShellSettingsController extends Notifier<ShellSettings> {
     );
   }
 
+  void setOskSplit(bool value) {
+    _update(state.copyWith(osk: state.osk.copyWith(split: value)));
+  }
+
   void cycleOskPredictionLanguage() {
     _update(state.copyWith(osk: state.osk.cyclePredictionLanguage()));
   }

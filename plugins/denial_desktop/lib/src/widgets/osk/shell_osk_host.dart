@@ -107,12 +107,14 @@ class _ShellOskHostState extends ConsumerState<ShellOskHost> {
         const DenialKeyboardConfiguration.defaults();
     final layout = keyboard.active;
     // In desktop mode the sheet carries the input deck's touchpad, where
-    // its split board has the room.
+    // its split board has the room; on the phone, when the person asks.
+    final sheet = widget.presentation == ShellOskPresentation.sheet;
     final desktop =
-        widget.presentation == ShellOskPresentation.sheet &&
+        sheet &&
         ref.watch(effectiveShellPresentationProvider) ==
             ReferenceShellProfile.desktop;
-    final touchpadSettings = desktop
+    final phoneTouchpad = ref.watch(oskPhoneTouchpadProvider);
+    final touchpadSettings = desktop || (sheet && phoneTouchpad)
         ? ref.watch(
             shellSettingsProvider.select((settings) => settings.inputDeck),
           )
@@ -178,6 +180,14 @@ class _ShellOskHostState extends ConsumerState<ShellOskHost> {
       },
       shortcuts: widget.shortcuts,
       onShortcutsChanged: widget.onShortcutsChanged,
+      onSplitChanged: settingsController.setOskSplit,
+      phoneTouchpad: phoneTouchpad,
+      onPhoneTouchpadChanged: sheet && !desktop
+          ? (value) => settingsController.setPluginOption(
+              oskPhoneTouchpadOptionId,
+              value,
+            )
+          : null,
       onStripDragStart: widget.onStripDragStart,
       onStripDragUpdate: widget.onStripDragUpdate,
       onStripDragEnd: widget.onStripDragEnd,

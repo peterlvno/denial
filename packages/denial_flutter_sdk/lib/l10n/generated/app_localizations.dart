@@ -2109,6 +2109,18 @@ abstract class AppLocalizations {
   /// **'Space'**
   String get oskSpace;
 
+  /// English UI text for oskSplitKeyboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Split keyboard'**
+  String get oskSplitKeyboard;
+
+  /// English UI text for oskSplitTouchpad.
+  ///
+  /// In en, this message translates to:
+  /// **'Touchpad between the halves'**
+  String get oskSplitTouchpad;
+
   /// English UI text for oskTab.
   ///
   /// In en, this message translates to:

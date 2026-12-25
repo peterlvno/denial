@@ -1134,6 +1134,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get oskSpace => '空格';
 
   @override
+  String get oskSplitKeyboard => '分离键盘';
+
+  @override
+  String get oskSplitTouchpad => '两半之间的触控板';
+
+  @override
   String get oskTab => 'Tab';
 
   @override

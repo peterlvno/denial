@@ -1663,6 +1663,14 @@
   "@oskSpace": {
     "description": "English UI text for oskSpace."
   },
+  "oskSplitKeyboard": "Split keyboard",
+  "@oskSplitKeyboard": {
+    "description": "English UI text for oskSplitKeyboard."
+  },
+  "oskSplitTouchpad": "Touchpad between the halves",
+  "@oskSplitTouchpad": {
+    "description": "English UI text for oskSplitTouchpad."
+  },
   "oskTab": "Tab",
   "@oskTab": {
     "description": "English UI text for oskTab."

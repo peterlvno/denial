@@ -199,6 +199,9 @@ class ShellOskPanel extends StatefulWidget {
     this.onInputMethod,
     this.shortcuts = false,
     this.onShortcutsChanged,
+    this.onSplitChanged,
+    this.phoneTouchpad = false,
+    this.onPhoneTouchpadChanged,
     this.onStripDragStart,
     this.onStripDragUpdate,
     this.onStripDragEnd,
@@ -282,6 +285,20 @@ class ShellOskPanel extends StatefulWidget {
   /// A portrait panel shows its row of shortcut keys.
   final bool shortcuts;
   final ValueChanged<bool>? onShortcutsChanged;
+
+  /// Splits the board, or joins it back. Where the panel is wide enough to
+  /// split, a button for it stands at the left end of the suggestions, or
+  /// between a split board's halves.
+  final ValueChanged<bool>? onSplitChanged;
+
+  /// Whether the phone's split board has [touchpad] between its halves. With
+  /// [onPhoneTouchpadChanged], a split board has a button for it beside the
+  /// split button.
+  final bool phoneTouchpad;
+  final ValueChanged<bool>? onPhoneTouchpadChanged;
+
+  /// The bar over a split board's halves that holds its own keys.
+  static const double _controlsBarHeight = 44;
 
   /// Vertical drags on the suggestion strip close the sheet alongside the
   /// handle directly above it.
@@ -1659,6 +1676,16 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     widget.onShortcutsChanged?.call(!widget.shortcuts);
   }
 
+  void _toggleSplit() {
+    widget.onKeyDown?.call();
+    widget.onSplitChanged?.call(!widget.split);
+  }
+
+  void _togglePhoneTouchpad() {
+    widget.onKeyDown?.call();
+    widget.onPhoneTouchpadChanged?.call(!widget.phoneTouchpad);
+  }
+
   @override
   Widget build(BuildContext context) {
     final rows = _rows;
@@ -1675,12 +1702,37 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
         !deck &&
         ReferenceShellMetrics.oskShortcutsAtSides(view, split: widget.split);
     final shortcutRow = !deck && widget.shortcuts && !atSides && !split;
+    final canSplit =
+        widget.onSplitChanged != null &&
+        !deck &&
+        ReferenceShellMetrics.oskSplit(view, split: true);
+    // A split board's own buttons, in a bar over its halves at the left,
+    // where the whole board has its split key.
+    final controls = <Widget>[
+      if (split && canSplit)
+        _StripToggle(
+          icon: Icons.vertical_split_rounded,
+          label: context.l10n.oskSplitKeyboard,
+          shown: true,
+          onTap: _toggleSplit,
+        ),
+      if (split && widget.onPhoneTouchpadChanged != null)
+        _StripToggle(
+          icon: Icons.touch_app_rounded,
+          label: context.l10n.oskSplitTouchpad,
+          shown: widget.phoneTouchpad,
+          onTap: _togglePhoneTouchpad,
+        ),
+    ];
     _ctrlOnSymbols = !deck && !atSides && !shortcutRow && !split;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact =
             constraints.maxWidth < 560 || constraints.maxHeight < 390;
+        final controlsHeight = controls.isEmpty
+            ? 0.0
+            : ShellOskPanel._controlsBarHeight;
         final stripHeight = suggestions == null || split
             ? 0.0
             : deck
@@ -1699,7 +1751,9 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
             ? const EdgeInsets.all(10.0)
             : EdgeInsets.fromLTRB(
                 horizontalPadding,
-                suggestions != null && !split ? 2.0 : (compact ? 10.0 : 14.0),
+                (suggestions != null && !split) || controlsHeight > 0
+                    ? 2.0
+                    : (compact ? 10.0 : 14.0),
                 horizontalPadding,
                 math.max(safeBottom + 6, compact ? 22.0 : 26.0),
               );
@@ -1707,7 +1761,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
         final rowGap = compact ? 6.0 : 7.0;
         final size = Size(
           constraints.maxWidth,
-          math.max(0, constraints.maxHeight - stripHeight),
+          math.max(0, constraints.maxHeight - stripHeight - controlsHeight),
         );
         final deckSides = deck && size.width >= 640;
         final double rowHeight;
@@ -1802,6 +1856,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                 height: stripHeight,
                 deck: deck,
                 shortcuts: (deck || atSides || split) ? null : widget.shortcuts,
+                onSplit: canSplit && !split ? _toggleSplit : null,
                 narrow: split,
               );
         final stripRect = geometry.split?.strip;
@@ -1872,6 +1927,17 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
             ),
           ),
         );
+        if (controls.isNotEmpty) {
+          return Column(
+            children: [
+              SizedBox(
+                height: controlsHeight,
+                child: Row(children: controls),
+              ),
+              keys,
+            ],
+          );
+        }
         if (strip == null || stripRect != null) return keys;
         return Column(children: [strip, keys]);
       },
@@ -1885,6 +1951,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     required double height,
     required bool deck,
     required bool? shortcuts,
+    required VoidCallback? onSplit,
     required bool narrow,
   }) {
     Widget strip = ValueListenableBuilder<DenialInputMethodPanel>(
@@ -1902,6 +1969,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
               },
               shortcuts: shortcuts,
               onShortcuts: _toggleShortcuts,
+              onSplit: onSplit,
               narrow: narrow,
             )
           : ValueListenableBuilder<_StripSuggestions>(
@@ -1912,6 +1980,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                 onSelected: _pickSuggestion,
                 shortcuts: shortcuts,
                 onShortcuts: _toggleShortcuts,
+                onSplit: onSplit,
                 narrow: narrow,
                 clipboardPreview: widget.clipboardPreview,
                 onPasteClipboard: widget.onPasteClipboard,
@@ -3387,7 +3456,8 @@ class _SwipeTrailPainter extends CustomPainter {
 
 /// Three suggestions, the one a space commits in the middle, and at the
 /// right end the key that shows and hides the shortcut row, lit while it
-/// shows; none where [shortcuts] is null.
+/// shows; none where [shortcuts] is null. With [onSplit], the left end has
+/// the key that splits the board.
 class _SuggestionStrip extends StatelessWidget {
   const _SuggestionStrip({
     required this.words,
@@ -3395,6 +3465,7 @@ class _SuggestionStrip extends StatelessWidget {
     required this.onSelected,
     required this.shortcuts,
     required this.onShortcuts,
+    this.onSplit,
     this.narrow = false,
     this.clipboardPreview,
     this.onPasteClipboard,
@@ -3405,6 +3476,7 @@ class _SuggestionStrip extends StatelessWidget {
   final ValueChanged<String>? onSelected;
   final bool? shortcuts;
   final VoidCallback onShortcuts;
+  final VoidCallback? onSplit;
 
   /// Between a split board's halves: a long word shrinks to fit its slot.
   final bool narrow;
@@ -3423,7 +3495,7 @@ class _SuggestionStrip extends StatelessWidget {
         onPasteClipboard != null) {
       return Row(
         children: [
-          if (shortcuts != null) const SizedBox(width: _toggleWidth),
+          _leading(context, shortcuts),
           Expanded(
             child: Center(
               child: Padding(
@@ -3442,12 +3514,7 @@ class _SuggestionStrip extends StatelessWidget {
               ),
             ),
           ),
-          if (shortcuts != null)
-            _ShortcutsToggle(
-              width: _toggleWidth,
-              shown: shortcuts,
-              onTap: onShortcuts,
-            ),
+          _trailing(shortcuts),
         ],
       );
     }
@@ -3461,7 +3528,7 @@ class _SuggestionStrip extends StatelessWidget {
     return Row(
       children: [
         // The middle suggestion stays over the space bar.
-        if (shortcuts != null) const SizedBox(width: _toggleWidth),
+        _leading(context, shortcuts),
         for (var index = 0; index < slots.length; index++) ...[
           if (index > 0) divider,
           Expanded(
@@ -3495,13 +3562,35 @@ class _SuggestionStrip extends StatelessWidget {
             ),
           ),
         ],
-        if (shortcuts != null)
-          _ShortcutsToggle(
-            width: _toggleWidth,
-            shown: shortcuts,
-            onTap: onShortcuts,
-          ),
+        _trailing(shortcuts),
       ],
+    );
+  }
+
+  /// The split key, or room as wide as the shortcuts key across.
+  Widget _leading(BuildContext context, bool? shortcuts) {
+    final onSplit = this.onSplit;
+    if (onSplit != null) {
+      return _StripToggle(
+        icon: Icons.vertical_split_rounded,
+        label: context.l10n.oskSplitKeyboard,
+        width: _toggleWidth,
+        shown: false,
+        onTap: onSplit,
+      );
+    }
+    return SizedBox(width: shortcuts == null ? 0 : _toggleWidth);
+  }
+
+  /// The shortcuts key, or room as wide as the split key across.
+  Widget _trailing(bool? shortcuts) {
+    if (shortcuts == null) {
+      return SizedBox(width: onSplit == null ? 0 : _toggleWidth);
+    }
+    return _StripToggle.shortcuts(
+      width: _toggleWidth,
+      shown: shortcuts,
+      onTap: onShortcuts,
     );
   }
 
@@ -3606,6 +3695,7 @@ class _CandidateStrip extends StatelessWidget {
     required this.onPage,
     required this.shortcuts,
     required this.onShortcuts,
+    this.onSplit,
     this.narrow = false,
   });
 
@@ -3614,6 +3704,7 @@ class _CandidateStrip extends StatelessWidget {
   final ValueChanged<bool> onPage;
   final bool? shortcuts;
   final VoidCallback onShortcuts;
+  final VoidCallback? onSplit;
 
   /// Between a split board's halves: the text being composed takes less.
   final bool narrow;
@@ -3631,8 +3722,17 @@ class _CandidateStrip extends StatelessWidget {
         child: Icon(icon, size: 26, color: colors.textSecondary),
       ),
     );
+    final onSplit = this.onSplit;
     return Row(
       children: [
+        if (onSplit != null)
+          _StripToggle(
+            icon: Icons.vertical_split_rounded,
+            label: context.l10n.oskSplitKeyboard,
+            width: _SuggestionStrip._toggleWidth,
+            shown: false,
+            onTap: onSplit,
+          ),
         if (panel.preedit.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(left: 10, right: 6),
@@ -3684,7 +3784,7 @@ class _CandidateStrip extends StatelessWidget {
         ),
         if (panel.next) arrow(Icons.keyboard_arrow_right_rounded, true),
         if (shortcuts != null)
-          _ShortcutsToggle(
+          _StripToggle.shortcuts(
             width: _SuggestionStrip._toggleWidth,
             shown: shortcuts,
             onTap: onShortcuts,
@@ -3694,13 +3794,28 @@ class _CandidateStrip extends StatelessWidget {
   }
 }
 
-class _ShortcutsToggle extends StatelessWidget {
-  const _ShortcutsToggle({
+/// A key on the strip that turns something on or off, lit while it is on.
+class _StripToggle extends StatelessWidget {
+  const _StripToggle({
+    required this.icon,
+    required this.label,
+    required this.shown,
+    required this.onTap,
+    this.width = _SuggestionStrip._toggleWidth,
+  });
+
+  /// The key that shows and hides the shortcut row.
+  const _StripToggle.shortcuts({
     required this.width,
     required this.shown,
     required this.onTap,
-  });
+  }) : icon = Icons.terminal_rounded,
+       label = null;
 
+  final IconData icon;
+
+  /// Read out; the shortcut keys' own label without one.
+  final String? label;
   final double width;
   final bool shown;
   final VoidCallback onTap;
@@ -3711,7 +3826,7 @@ class _ShortcutsToggle extends StatelessWidget {
     return Semantics(
       button: true,
       toggled: shown,
-      label: context.l10n.oskShortcutKeys,
+      label: label ?? context.l10n.oskShortcutKeys,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
@@ -3726,7 +3841,7 @@ class _ShortcutsToggle extends StatelessWidget {
                 borderRadius: context.shellTheme.borderRadius(12),
               ),
               child: Icon(
-                Icons.terminal_rounded,
+                icon,
                 size: 24,
                 color: shown
                     ? accent.onContainer

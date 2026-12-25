@@ -335,6 +335,8 @@
   "oskShift": "Shift",
   "oskShortcutKeys": "快捷键",
   "oskSpace": "空格",
+  "oskSplitKeyboard": "分离键盘",
+  "oskSplitTouchpad": "两半之间的触控板",
   "oskTab": "Tab",
   "oskTabKey": "TAB",
   "outputBrightnessSemantics": "{outputName} 亮度",
